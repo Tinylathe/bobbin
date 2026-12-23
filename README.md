@@ -211,9 +211,9 @@ people you trust: there are no separate users.
 - On macOS and Linux, if the Bobbin process is killed outright (not stopped with Ctrl+C), a
   download it was running may carry on by itself until it finishes.
 - **How far it is tested.** The tests run on Linux and Windows with videos made for the
-  purpose, not with YouTube itself, and never on a Mac. Expect some rough edges in this
-  first release, and please [open an issue](https://github.com/Tinylathe/bobbin/issues)
-  when something breaks.
+  purpose. It has also been tried by hand on a real YouTube video, but not yet on a Mac.
+  Expect some rough edges in this first release, and please
+  [open an issue](https://github.com/Tinylathe/bobbin/issues) when something breaks.
 
 ## Building from source
 
