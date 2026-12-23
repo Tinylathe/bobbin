@@ -220,7 +220,8 @@ people you trust: there are no separate users.
 - Above 1080p, YouTube usually offers only VP9 or AV1, which some players cannot open.
   Bobbin says so and does not re-encode.
 - MP3 bit rates above the source's do not add quality.
-- The estimated sizes are estimates.
+- The sizes next to the qualities are estimates. For some videos YouTube gives none, and
+  the page says "size unknown".
 - After a download has been saved or deleted, it has to be downloaded again.
 - On macOS and Linux, if the Bobbin process is killed outright (not stopped with Ctrl+C), a
   download it was running may carry on by itself until it finishes.

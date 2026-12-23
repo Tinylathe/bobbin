@@ -511,3 +511,22 @@ func TestToolVersions(t *testing.T) {
 		t.Errorf("got %+v", tools.Problems())
 	}
 }
+
+// YouTube offers the same picture as a plain file and as a stream in pieces (m3u8). For the second kind
+// yt-dlp only knows the highest bit rate, which can be several times the average.
+func TestSizeIgnoresPeakBitRates(t *testing.T) {
+	stream := format{VCodec: "avc1.640028", ACodec: "none", Width: 1920, Height: 1080, TBR: 6050, Protocol: "m3u8_native"}
+	file := format{VCodec: "avc1.640028", ACodec: "none", Width: 1920, Height: 1080, TBR: 1710, Protocol: "https", Filesize: 226e6}
+	sound := format{VCodec: "none", ACodec: "mp4a.40.2", TBR: 129, Protocol: "https", Filesize: 17e6}
+	for name, c := range map[string]struct {
+		formats []format
+		want    int64
+	}{
+		"both kinds":      {[]format{sound, stream, file}, 243e6},
+		"only the stream": {[]format{sound, stream}, 0},
+	} {
+		if got, _, _ := summarise(info{Duration: 1058, Formats: c.formats}); len(got) != 1 || got[0].Size != c.want {
+			t.Errorf("%s: %+v, want a size of %d", name, got, c.want)
+		}
+	}
+}

@@ -771,3 +771,52 @@ func TestUIServer(t *testing.T) {
 	defer stop()
 	<-ctx.Done()
 }
+
+// The size on a button belongs to the file that yt-dlp then downloads, so both must pick the same one.
+func TestE2EEstimateIsForTheChosenFormat(t *testing.T) {
+	real := need(t)
+	const media = "http://127.0.0.1:9/"
+	video := func(id, protocol, codec string, tbr, size int) map[string]any {
+		f := map[string]any{"format_id": id, "url": media + id, "ext": "mp4", "protocol": protocol, "vcodec": codec, "acodec": "none", "width": 1920, "height": 1080, "fps": 30, "tbr": tbr, "source_preference": -1}
+		if size > 0 {
+			f["filesize"] = size
+		} else {
+			f["manifest_url"] = media + "list.m3u8"
+		}
+		return f
+	}
+	sound := func(id, codec string, tbr, size int) map[string]any {
+		return map[string]any{"format_id": id, "url": media + id, "ext": "m4a", "protocol": "https", "vcodec": "none", "acodec": codec, "tbr": tbr, "abr": tbr, "filesize": size, "source_preference": -1}
+	}
+	b, err := json.Marshal(map[string]any{
+		"_type": "video", "id": "aaaaaaaaaaa", "title": "x", "duration": 1058, "extractor": "youtube", "extractor_key": "Youtube", "webpage_url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+		"_format_sort_fields": []string{"quality", "res", "fps", "hdr:12", "source", "vcodec", "channels", "acodec", "lang", "proto"}, // as for YouTube
+		"formats": []any{
+			video("270", "m3u8_native", "avc1.640028", 6050, 0), video("137", "https", "avc1.640028", 1710, 226_000_000),
+			video("248", "https", "vp09.00.40.08", 1200, 158_000_000), video("614", "m3u8_native", "vp09.00.40.08", 3000, 0),
+			sound("140", "mp4a.40.2", 129, 17_000_000), sound("139", "mp4a.40.5", 49, 6_000_000), sound("251", "opus", 140, 18_000_000),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "info.json")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) []byte {
+		t.Helper()
+		out, err := exec.Command(real, append(args, "--ignore-config", "--simulate", "--load-info-json", path)...).Output()
+		if err != nil {
+			t.Fatalf("yt-dlp: %v", err)
+		}
+		return out
+	}
+	if got := strings.TrimSpace(string(run("-f", formatSelector(1080), "--print", "%(format_id)s"))); got != "137+140" {
+		t.Errorf("yt-dlp picks %s", got)
+	}
+	mp4, _, _ := summarise(decode[info](t, run("--dump-single-json")))
+	if len(mp4) != 1 || mp4[0].Codec != "h264" || mp4[0].Size != 243_000_000 {
+		t.Errorf("Bobbin shows %+v, want the size of 137+140", mp4)
+	}
+}

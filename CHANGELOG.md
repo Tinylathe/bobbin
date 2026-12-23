@@ -9,6 +9,9 @@
 - The page opens at once and shows how far the set-up is.
 - Double-clicking Bobbin a second time opens the page of the one that is running, and a port
   taken by another program no longer stops it.
+- The size next to an MP4 quality is right. It could be more than three times too high,
+  which could also refuse a long video as too large. Where YouTube gives no size, the page
+  says so.
 - QuickJS-NG is accepted as a JavaScript runtime.
 
 ## 1.0.0

@@ -67,16 +67,21 @@ type format struct {
 	Filesize       float64 `json:"filesize"`
 	FilesizeApprox float64 `json:"filesize_approx"`
 	TBR            float64 `json:"tbr"`
+	Protocol       string  `json:"protocol"`
 	FormatNote     string  `json:"format_note"`
 	HasDRM         any     `json:"has_drm"` // true, false, or "maybe"
 }
 
+// size is what the file will weigh, or 0 when nobody can tell. For a stream in pieces, TBR is the
+// highest bit rate and not the average, so it says nothing about the size.
 func (f format) size(duration float64) int64 {
 	switch {
 	case f.Filesize > 0:
 		return int64(f.Filesize)
 	case f.FilesizeApprox > 0:
 		return int64(f.FilesizeApprox)
+	case strings.HasPrefix(f.Protocol, "m3u8") || strings.Contains(f.Protocol, "dash"):
+		return 0
 	}
 	return int64(f.TBR * 1000 / 8 * duration)
 }
@@ -98,7 +103,8 @@ func codecName(v string) string {
 // codecRank mirrors the order of the format selector: what plays most widely comes first.
 var codecRank = map[string]int{"h264": 3, "vp9": 2, "av1": 1, "other": 0}
 
-// summarise reduces yt-dlp's format list to the choices Bobbin offers.
+// summarise reduces yt-dlp's format list to the choices Bobbin offers. The list is in yt-dlp's own order,
+// the best last, so among equals the later one is what a download gets.
 func summarise(in info) (mp4 []Quality, hasAudio, allDRM bool) {
 	var drm, open int
 	var audio *format
@@ -124,7 +130,7 @@ func summarise(in info) (mp4 []Quality, hasAudio, allDRM bool) {
 		}
 		if a && !v {
 			aac := strings.HasPrefix(f.ACodec, "mp4a")
-			if audio == nil || (aac && !audioIsAAC) || (aac == audioIsAAC && f.TBR > audio.TBR) {
+			if audio == nil || (aac && !audioIsAAC) || aac == audioIsAAC {
 				c := f
 				audio, audioIsAAC = &c, aac
 			}
@@ -141,16 +147,16 @@ func summarise(in info) (mp4 []Quality, hasAudio, allDRM bool) {
 		}
 		cand := pick{f, !a}
 		old, ok := best[q]
-		rank := func(p pick) [3]float64 {
-			sep := 0.0
+		rank := func(p pick) [2]int {
+			sep := 0
 			if p.video {
 				sep = 1
 			}
-			return [3]float64{sep, float64(codecRank[codecName(p.f.VCodec)]), p.f.TBR}
+			return [2]int{sep, codecRank[codecName(p.f.VCodec)]}
 		}
 		if ok {
 			n, o := rank(cand), rank(old)
-			if n[0] < o[0] || n[0] == o[0] && (n[1] < o[1] || n[1] == o[1] && n[2] <= o[2]) {
+			if n[0] < o[0] || n[0] == o[0] && n[1] < o[1] {
 				continue
 			}
 		}
