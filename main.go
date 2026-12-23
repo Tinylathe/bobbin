@@ -247,7 +247,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	// Bobbin clears this folder when it starts, so it must not belong to a copy that is running.
-	unlock, err := lockFile(filepath.Join(cfg.Dir, "bobbin.lock"))
+	unlock, err := waitForLock(context.Background(), filepath.Join(cfg.Dir, "bobbin.lock"), 2*time.Second)
 	if err != nil {
 		fmt.Fprintf(stderr, "bobbin: another Bobbin is using %s. Stop it first, or give this one its own folder with --dir.\n", cfg.Dir)
 		return 1

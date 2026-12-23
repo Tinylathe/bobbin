@@ -317,22 +317,25 @@ func (t Tools) or(own Tools) Tools {
 	return t
 }
 
-// lock lets one Bobbin at a time change the folder. It waits for its turn, or returns nil when asked not to.
-func (b *toolbox) lock(ctx context.Context, wait bool) (unlock func()) {
+// lock lets one Bobbin at a time change the folder. It returns nil when its turn did not come.
+func (b *toolbox) lock(ctx context.Context, patience time.Duration) (unlock func()) {
 	if os.MkdirAll(b.cfg.ToolsDir, 0o755) != nil {
 		return nil
 	}
-	for {
-		if unlock, err := lockFile(filepath.Join(b.cfg.ToolsDir, "setup.lock")); err == nil {
-			return unlock
-		}
-		if !wait {
-			return nil
+	unlock, _ = waitForLock(ctx, filepath.Join(b.cfg.ToolsDir, "setup.lock"), patience)
+	return unlock
+}
+
+// waitForLock does not give up at once: on Windows a virus scanner may have the file open for a moment.
+func waitForLock(ctx context.Context, path string, patience time.Duration) (unlock func(), err error) {
+	for end := time.Now().Add(patience); ; {
+		if unlock, err = lockFile(path); err == nil || time.Now().After(end) {
+			return unlock, err
 		}
 		select {
 		case <-ctx.Done():
-			return nil
-		case <-time.After(250 * time.Millisecond):
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
 		}
 	}
 }
@@ -342,7 +345,7 @@ func (b *toolbox) fetchMissing(ctx context.Context, missing []source) (Tools, *P
 	if err := os.MkdirAll(b.cfg.ToolsDir, 0o755); err != nil {
 		return b.look(ctx), setupProblem(missing[0], err)
 	}
-	unlock := b.lock(ctx, true)
+	unlock := b.lock(ctx, 24*time.Hour)
 	if unlock == nil {
 		return Tools{}, nil // Bobbin is stopping
 	}
@@ -450,9 +453,10 @@ func (b *toolbox) freshen(ctx context.Context, tools Tools) {
 	if len(list) == 0 {
 		return
 	}
-	unlock := b.lock(ctx, false)
+	unlock := b.lock(ctx, 5*time.Second)
 	if unlock == nil {
-		return // another Bobbin is at it
+		b.log.Print("another Bobbin is looking after the programs, so this one does not")
+		return
 	}
 	defer unlock()
 	b.clean(ctx, tools)

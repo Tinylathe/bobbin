@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -182,12 +183,15 @@ func newSetup(t *testing.T, change func(*Config)) (*toolbox, *github) {
 	if change != nil {
 		change(&cfg)
 	}
-	b := newToolbox(cfg, quiet())
+	b := newToolbox(cfg, testLog(t))
 	b.sources = list
 	b.web = fetcher{github: g.URL, client: g.Client(), allowed: func(u *url.URL) bool { return "https://"+u.Host == g.URL }, stall: 5 * time.Second, pause: time.Millisecond}
 	b.web.client.CheckRedirect = b.web.checkRedirect
 	return b, g
 }
+
+// testLog shows what the set-up logged when a test fails.
+func testLog(t *testing.T) *log.Logger { return log.New(t.Output(), "", log.Lmicroseconds) }
 
 func folders(t *testing.T, dir string) (names []string) {
 	t.Helper()
@@ -228,7 +232,7 @@ func TestSetupFetchesWhatIsMissing(t *testing.T) {
 
 	// The next start finds them and only asks whether yt-dlp is still the newest.
 	before := g.requests(".zip")
-	again := newToolbox(b.cfg, quiet())
+	again := newToolbox(b.cfg, testLog(t))
 	again.sources, again.web = b.sources, b.web
 	again.run(t.Context())
 	if !again.Tools().Ready() || g.requests(".zip") != before {
@@ -285,7 +289,7 @@ func TestSetupLeavesInstalledProgramsAlone(t *testing.T) {
 	cfg := b.cfg
 	cfg.ToolsDir = filepath.Join(t.TempDir(), "none")
 	t.Setenv("PATH", strings.Join(path, string(os.PathListSeparator)))
-	other := newToolbox(cfg, quiet())
+	other := newToolbox(cfg, testLog(t))
 	other.sources, other.web = b.sources, b.web
 	other.run(t.Context())
 	if !other.Tools().Ready() || g.requests(".zip") > 0 {
@@ -297,7 +301,7 @@ func TestSetupKeepsYTDLPFresh(t *testing.T) {
 	b, g := newSetup(t, nil)
 	b.run(t.Context())
 	start := func() *toolbox {
-		next := newToolbox(b.cfg, quiet())
+		next := newToolbox(b.cfg, testLog(t))
 		next.sources, next.web = b.sources, b.web
 		return next
 	}
@@ -663,5 +667,26 @@ func TestSetupClearsWhatABrokenCleanUpLeft(t *testing.T) {
 	b.clean(t.Context(), b.Tools())
 	if got, want := folders(t, b.cfg.ToolsDir), []string{"deno-2.9.10", "ffmpeg-9.1", "yt-dlp-2026.12.12"}; !slices.Equal(got, want) {
 		t.Errorf("left over: %v", got)
+	}
+}
+
+// A virus scanner may hold the lock file for a moment, just like another Bobbin that has nothing to do.
+func TestUpdateWaitsForABriefLock(t *testing.T) {
+	b, g := newSetup(t, nil)
+	b.run(t.Context())
+	g.publishYTDLP(t, "2026.12.20")
+	unlock, err := lockFile(filepath.Join(b.cfg.ToolsDir, "setup.lock"))
+	for end := time.Now().Add(5 * time.Second); err != nil && time.Now().Before(end); unlock, err = lockFile(filepath.Join(b.cfg.ToolsDir, "setup.lock")) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(400*time.Millisecond, unlock)
+	next := newToolbox(b.cfg, testLog(t))
+	next.sources, next.web = b.sources, b.web
+	next.run(t.Context())
+	if v := next.Tools().YTDLPVersion; v != "2026.12.20" {
+		t.Errorf("still on %s", v)
 	}
 }
