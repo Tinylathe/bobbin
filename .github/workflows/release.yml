@@ -1,14 +1,17 @@
+# Tests, builds and publishes Bobbin. Press "Run workflow" on the Actions page, or push a tag such as v1.0.0.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   release:
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # to create the release
@@ -18,10 +21,18 @@ jobs:
         with:
           go-version: "1.27.x"
           cache: false
+      - name: Take the version from the changelog
+        run: |
+          tag="v$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but CHANGELOG.md says $tag."
+            exit 1
+          fi
+          echo "TAG=$tag" | tee -a "$GITHUB_ENV"
       - run: go vet ./... && go test ./...
       - name: Build
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           mkdir dist
           for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os="${target%/*}" arch="${target#*/}"
@@ -54,6 +65,6 @@ jobs:
 
           YouTube's terms restrict downloading, even of your own videos. Bobbin is not connected to or approved by YouTube.
           END
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Bobbin ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Bobbin ${TAG#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
