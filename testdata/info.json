@@ -1,0 +1,115 @@
+{
+ "id": "x",
+ "title": "Lathe test: 10 seconds / \"squares\" | café, Привет, 日本語",
+ "channel": "Test Workshop",
+ "uploader": "Test Workshop",
+ "duration": 10,
+ "extractor": "youtube",
+ "extractor_key": "Youtube",
+ "webpage_url": "{media}/watch",
+ "live_status": "not_live",
+ "is_live": false,
+ "thumbnail": "{media}/thumb.jpg",
+ "thumbnails": [
+  {
+   "id": "0",
+   "url": "{media}/thumb.jpg",
+   "width": 1280,
+   "height": 720
+  }
+ ],
+ "formats": [
+  {
+   "format_id": "sb0",
+   "url": "{media}/thumb.jpg",
+   "ext": "mhtml",
+   "protocol": "mhtml",
+   "vcodec": "none",
+   "acodec": "none",
+   "width": 48,
+   "height": 27,
+   "format_note": "storyboard"
+  },
+  {
+   "format_id": "139",
+   "url": "{media}/audio.m4a",
+   "ext": "m4a",
+   "protocol": "http",
+   "vcodec": "none",
+   "acodec": "mp4a.40.5",
+   "abr": 48,
+   "tbr": 48,
+   "format_note": "medium"
+  },
+  {
+   "format_id": "140",
+   "url": "{media}/audio.m4a",
+   "ext": "m4a",
+   "protocol": "http",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "abr": 128,
+   "tbr": 128,
+   "format_note": "medium"
+  },
+  {
+   "format_id": "251",
+   "url": "{media}/audio.webm",
+   "ext": "webm",
+   "protocol": "http",
+   "vcodec": "none",
+   "acodec": "opus",
+   "abr": 140,
+   "tbr": 140,
+   "format_note": "medium"
+  },
+  {
+   "format_id": "134",
+   "url": "{media}/v360.mp4",
+   "ext": "mp4",
+   "protocol": "http",
+   "vcodec": "avc1.4d401e",
+   "acodec": "none",
+   "width": 640,
+   "height": 360,
+   "tbr": 600,
+   "format_note": "360p"
+  },
+  {
+   "format_id": "136",
+   "url": "{media}/v720.mp4",
+   "ext": "mp4",
+   "protocol": "http",
+   "vcodec": "avc1.64001f",
+   "acodec": "none",
+   "width": 1280,
+   "height": 720,
+   "tbr": 2400,
+   "format_note": "720p"
+  },
+  {
+   "format_id": "247",
+   "url": "{media}/v720.webm",
+   "ext": "webm",
+   "protocol": "http",
+   "vcodec": "vp09.00.31.08",
+   "acodec": "none",
+   "width": 1280,
+   "height": 720,
+   "tbr": 1500,
+   "format_note": "720p"
+  },
+  {
+   "format_id": "248",
+   "url": "{media}/v1080.webm",
+   "ext": "webm",
+   "protocol": "http",
+   "vcodec": "vp09.00.40.08",
+   "acodec": "none",
+   "width": 1920,
+   "height": 1080,
+   "tbr": 2600,
+   "format_note": "1080p"
+  }
+ ]
+}

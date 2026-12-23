@@ -1,0 +1,7 @@
+/bobbin
+/bobbin.exe
+/dist/
+*.test
+*.out
+__pycache__/
+.env

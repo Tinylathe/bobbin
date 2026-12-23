@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5F7F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D2324" media="(prefers-color-scheme: dark)">
+<title>Bobbin, by Tinylathe</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/stix.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="40" height="40">Bobbin</a>
+  <a class="by" href="https://github.com/Tinylathe">by Tinylathe</a>
+</header>
+
+<main id="main" tabindex="-1">
+  <h1>Save a video as MP4 or MP3</h1>
+  <p class="intro">For videos you made, or have permission to download.</p>
+  <noscript><p class="notice">Bobbin needs JavaScript. Turn it on for this page and reload.</p></noscript>
+
+  <div id="setup" hidden></div>
+
+  <form id="find" novalidate>
+    <label for="url">YouTube video link</label>
+    <div class="row">
+      <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="url-note" placeholder="https://youtu.be/…">
+      <button class="button" id="find-button">Look up</button>
+    </div>
+    <p class="note" id="url-note"></p>
+  </form>
+
+  <div id="find-problem" hidden></div>
+
+  <section id="work" hidden aria-label="Your video">
+    <div class="preview">
+      <div class="thumb">
+        <img id="thumb" alt="" hidden>
+        <span id="length" class="length"></span>
+      </div>
+      <div class="about">
+        <h2 id="title" dir="auto"></h2>
+        <p id="channel" class="channel" dir="auto"></p>
+      </div>
+    </div>
+
+    <div class="side">
+      <form id="options" novalidate hidden>
+        <fieldset class="kinds">
+          <legend>Format</legend>
+          <label><input type="radio" name="format" value="mp4"><span><b>MP4</b> video</span></label>
+          <label><input type="radio" name="format" value="mp3"><span><b>MP3</b> audio</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Quality</legend>
+          <div id="qualities" class="choices"></div>
+          <p class="note" id="quality-note"></p>
+        </fieldset>
+        <p class="terms" id="terms">By downloading, you confirm that you own this video or have permission to download it. YouTube's terms also apply, even to your own videos.</p>
+        <button class="button lime wide" id="download" aria-describedby="terms">Download</button>
+      </form>
+
+      <div id="job" hidden>
+        <div class="field" id="field" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"></div>
+        <p class="headline"><span id="percent" class="percent"></span> <span id="stage"></span></p>
+        <p class="note" id="rate"></p>
+        <ol class="stages" id="stages"></ol>
+        <p id="ready" class="filename" dir="auto" hidden></p>
+        <div class="actions">
+          <a class="button lime" id="save" download hidden>Save file</a>
+          <button type="button" class="button" id="cancel">Cancel</button>
+          <button type="button" class="button" id="again" hidden>Choose another format</button>
+          <button type="button" class="link" id="delete" hidden>Delete Bobbin's copy</button>
+        </div>
+      </div>
+
+      <div id="job-problem" hidden></div>
+    </div>
+  </section>
+
+  <p class="sr" id="announce" aria-live="polite"></p>
+</main>
+
+<footer>
+  <p>No ads, accounts or tracking. Free and open source under the MIT licence. Not connected to or approved by YouTube.</p>
+  <a href="https://github.com/Tinylathe/bobbin">Source code</a>
+</footer>
+
+<template id="problem-template">
+  <div class="notice">
+    <h2 tabindex="-1"></h2>
+    <p></p>
+    <details><summary>Details</summary><pre></pre></details>
+    <button type="button" class="button"></button>
+  </div>
+</template>
+</body>
+</html>

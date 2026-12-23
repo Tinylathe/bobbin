@@ -1,0 +1,22 @@
+services:
+  bobbin:
+    build:
+      context: .
+      args:
+        # To update yt-dlp, put YTDLP_VERSION=<newest version> in a file named .env next to this one.
+        YTDLP_VERSION: "${YTDLP_VERSION:-2026.12.12}"
+    image: bobbin:1.0.0
+    # Published to this computer only. Read "Using it from elsewhere" in the README before changing this.
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    volumes:
+      - work:/data
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  work:

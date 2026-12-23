@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install FFmpeg and yt-dlp
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install "yt-dlp[default]==2026.12.12"
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      # The tests use local media. They never contact YouTube.
+      - run: go test -race ./...
+        env:
+          BOBBIN_E2E: required
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: Install yt-dlp, FFmpeg and Deno as the README says
+        shell: pwsh
+        run: |
+          winget install yt-dlp.yt-dlp --accept-source-agreements --accept-package-agreements --disable-interactivity
+          $path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
+          "PATH=$env:PATH;$path" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - run: go vet ./...
+      - run: go test ./...
+        env:
+          BOBBIN_E2E: required
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [linux, windows, darwin]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - run: go vet ./... && go build -o /dev/null .
+        env:
+          GOOS: ${{ matrix.os }}
+          CGO_ENABLED: "0"
