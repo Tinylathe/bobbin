@@ -389,7 +389,7 @@ func (b *toolbox) fetchMissing(ctx context.Context, missing []source) (Tools, *P
 		p.Message = fmt.Sprintf(p.Message, left[0].name)
 		// Its folder is no use as it is, so the next try starts from nothing.
 		for _, v := range b.copies(left[0]) {
-			remove(filepath.Dir(b.path(left[0], v)))
+			remove(ctx, filepath.Dir(b.path(left[0], v)))
 		}
 		return tools, p
 	}
@@ -433,8 +433,8 @@ func (b *toolbox) install(ctx context.Context, s source, update func(func(*setup
 		return err
 	}
 	folder := filepath.Dir(b.path(s, s.version))
-	remove(folder)
-	if err := rename(ctx, fresh, folder); err != nil {
+	remove(ctx, folder)
+	if err := rename(ctx, fresh, folder, 10*time.Second); err != nil {
 		return err
 	}
 	os.Remove(archive)
@@ -455,7 +455,7 @@ func (b *toolbox) freshen(ctx context.Context, tools Tools) {
 		return // another Bobbin is at it
 	}
 	defer unlock()
-	b.clean(tools)
+	b.clean(ctx, tools)
 	changed := false
 	for _, s := range list {
 		inUse := map[string]string{"no_ytdlp": tools.YTDLP, "no_ffmpeg": tools.FFmpeg, "js_runtime": strings.TrimPrefix(tools.JS, "deno:")}[s.problem]
@@ -492,7 +492,7 @@ func (b *toolbox) freshen(ctx context.Context, tools Tools) {
 	// The new one does not run here, so the one that does stays.
 	for _, s := range b.missing(now) {
 		if v := b.copies(s); len(v) > 1 {
-			remove(filepath.Dir(b.path(s, v[0])))
+			remove(ctx, filepath.Dir(b.path(s, v[0])))
 		}
 	}
 	b.log.Print("the update does not run on this computer, so nothing changed")
@@ -510,37 +510,38 @@ func (b *toolbox) versionOf(s source, path string) (string, bool) {
 
 // clean removes what an earlier update or a broken download left behind. Nothing uses it any more:
 // a download that was running with the old version has ended with the Bobbin that ran it.
-func (b *toolbox) clean(tools Tools) {
-	for _, s := range b.managed() {
-		for i, v := range b.copies(s) {
-			p := b.path(s, v)
-			if i > 0 && p != tools.YTDLP && p != tools.FFmpeg && "deno:"+p != tools.JS {
-				remove(filepath.Dir(p))
-			}
-		}
-	}
+func (b *toolbox) clean(ctx context.Context, tools Tools) {
 	for _, pattern := range []string{"new-*", "*.part", "old-*"} {
 		left, _ := filepath.Glob(filepath.Join(b.cfg.ToolsDir, pattern))
 		for _, p := range left {
 			os.RemoveAll(p)
 		}
 	}
+	for _, s := range b.managed() {
+		for i, v := range b.copies(s) {
+			p := b.path(s, v)
+			if i > 0 && p != tools.YTDLP && p != tools.FFmpeg && "deno:"+p != tools.JS {
+				remove(ctx, filepath.Dir(p))
+			}
+		}
+	}
 }
 
 // remove takes a folder away in one step, or not at all: Windows does not rename a folder whose
 // programs are running, so nothing is left half deleted.
-func remove(folder string) {
+func remove(ctx context.Context, folder string) {
 	old := filepath.Join(filepath.Dir(folder), "old-"+filepath.Base(folder))
-	if os.Rename(folder, old) == nil {
+	if rename(ctx, folder, old, 3*time.Second) == nil {
 		os.RemoveAll(old)
 	}
 }
 
 // rename waits a little when Windows says no: a virus scanner may still be reading the new files.
-func rename(ctx context.Context, from, to string) (err error) {
-	for range 40 {
-		if err = os.Rename(from, to); err == nil {
-			return nil
+func rename(ctx context.Context, from, to string, patience time.Duration) error {
+	for end := time.Now().Add(patience); ; {
+		err := os.Rename(from, to)
+		if err == nil || errors.Is(err, os.ErrNotExist) || time.Now().After(end) {
+			return err
 		}
 		select {
 		case <-ctx.Done():
@@ -548,7 +549,6 @@ func rename(ctx context.Context, from, to string) (err error) {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	return err
 }
 
 var (

@@ -639,3 +639,29 @@ func serveSetup(t *testing.T, addr string) {
 	<-ctx.Done()
 	srv.Close()
 }
+
+// On Windows a folder cannot be moved while a virus scanner still looks at a program in it.
+func TestRemoveWaitsForABusyFolder(t *testing.T) {
+	dir := t.TempDir()
+	folder, blocker := filepath.Join(dir, "yt-dlp-1"), filepath.Join(dir, "old-yt-dlp-1")
+	os.MkdirAll(folder, 0o755)
+	os.MkdirAll(filepath.Join(blocker, "busy"), 0o755) // moving fails for as long as this is there
+	time.AfterFunc(300*time.Millisecond, func() { os.RemoveAll(blocker) })
+	remove(t.Context(), folder)
+	if got := folders(t, dir); len(got) > 0 {
+		t.Errorf("left over: %v", got)
+	}
+}
+
+func TestSetupClearsWhatABrokenCleanUpLeft(t *testing.T) {
+	b, _ := newSetup(t, nil)
+	b.run(t.Context())
+	for _, p := range []string{"yt-dlp-2026.1.1", "old-yt-dlp-2026.1.1/_internal", "new-123"} {
+		os.MkdirAll(filepath.Join(b.cfg.ToolsDir, p), 0o755)
+	}
+	os.WriteFile(filepath.Join(b.cfg.ToolsDir, "yt-dlp-2026.1.1", exe("yt-dlp")), nil, 0o755)
+	b.clean(t.Context(), b.Tools())
+	if got, want := folders(t, b.cfg.ToolsDir), []string{"deno-2.9.10", "ffmpeg-9.1", "yt-dlp-2026.12.12"}; !slices.Equal(got, want) {
+		t.Errorf("left over: %v", got)
+	}
+}
