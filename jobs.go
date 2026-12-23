@@ -297,10 +297,10 @@ func lengthProblem(cfg Config, v Video) *Problem {
 
 // execute does the work and returns nil once j.path holds the finished file.
 func (m *manager) execute(ctx context.Context, j *job) *Problem {
-	if m.y.tools.YTDLP == "" {
+	if m.y.tools().YTDLP == "" {
 		return problem("no_ytdlp")
 	}
-	if m.y.tools.FFmpeg == "" {
+	if m.y.tools().FFmpeg == "" {
 		return problem("no_ffmpeg")
 	}
 	if err := os.MkdirAll(j.dir, 0o700); err != nil {

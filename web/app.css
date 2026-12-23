@@ -65,7 +65,7 @@ main { padding-block: clamp(1rem, 4vw, 3rem) 3rem; }
 h1 { font-size: clamp(2.125rem, 1.3rem + 3.4vw, 3.5rem); line-height: 1.05; letter-spacing: -0.035em; }
 .intro { margin-top: 0.6rem; color: var(--muted); font-size: 1.125rem; }
 
-#find { margin-top: clamp(1.5rem, 4vw, 2.25rem); }
+#find, #prepare { margin-top: clamp(1.5rem, 4vw, 2.25rem); }
 #find label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
 .row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 #url { flex: 1 1 15rem; min-width: 0; min-height: 52px; padding: 0.5rem 0.85rem; background: var(--input); border: 1px solid var(--edge); border-radius: 3px; }
@@ -160,6 +160,17 @@ legend { padding: 0; font-weight: 600; margin-bottom: 0.4rem; }
 .stages li.done::before { border-color: var(--fg); background: var(--fg); }
 .stages li.now { color: var(--fg); font-weight: 600; }
 .stages li.now::before { border-color: var(--fg); background: var(--lime); }
+/* What Bobbin fetches the first time it starts. */
+#prepare { max-width: 40rem; }
+#prepare h2 { font-size: 1.75rem; line-height: 1.2; }
+#prepare .field { margin-top: 1.25rem; }
+.parts { list-style: none; margin: 0.75rem 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.parts li { display: grid; grid-template-columns: 0.75rem minmax(0, 1fr) auto; align-items: baseline; column-gap: 0.75rem; padding-block: 0.6rem; border-bottom: 1px solid var(--rule); }
+.parts li::before { content: ""; width: 0.75rem; height: 0.75rem; border: 2px solid var(--edge); }
+.parts li.now::before { border-color: var(--fg); background: var(--lime); }
+.parts li.done::before { border-color: var(--fg); background: var(--fg); }
+.parts span { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 0.9375rem; }
+.parts small { grid-column: 3; grid-row: 1; font-size: 0.9375rem; color: var(--muted); }
 .filename { margin-top: 0.5rem; font-weight: 600; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.25rem; }
 
@@ -180,5 +191,5 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .field.waiting i { animation: none; }
 }
 @media (forced-colors: active) {
-  .field, .field i, .stages li::before { forced-color-adjust: none; }
+  .field, .field i, .stages li::before, .parts li::before { forced-color-adjust: none; }
 }

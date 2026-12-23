@@ -26,25 +26,32 @@ protection (DRM), age checks, region blocks or bot checks.
 
 ## Quick start
 
-You need three programs next to Bobbin: yt-dlp, FFmpeg (with ffprobe) and a JavaScript
-runtime, which yt-dlp needs for YouTube. [Deno](https://deno.com) is the recommended one;
-Node 22 or newer also works.
+### Windows
 
-### 1. Install what it needs
+1. Download `Bobbin.exe` from the [releases page](https://github.com/Tinylathe/bobbin/releases/latest).
+2. Double-click it. Bobbin is not code-signed, so Windows may say it protected your PC:
+   choose **More info**, then **Run anyway**.
+3. The page opens in your browser. The first time, Bobbin downloads the three programs it
+   works with, about 190 MB, and shows how far it is. After that it starts in seconds.
 
-**Windows** (in Terminal or PowerShell). This one command also brings FFmpeg and Deno:
+A black window stays open next to the page. Keep it open while you use Bobbin, and close it
+to stop. Bobbin needs 64-bit Windows 10 or 11.
 
-```
-winget install yt-dlp.yt-dlp
-```
+[What Bobbin downloads](#what-bobbin-downloads-on-windows) says where the programs come from
+and where they go. Programs you already have are used instead.
 
-**macOS**, with [Homebrew](https://brew.sh):
+### macOS and Linux
+
+Install yt-dlp, FFmpeg (with ffprobe) and a JavaScript runtime, which yt-dlp needs for
+YouTube. [Deno](https://deno.com) is the recommended one; Node 22 or newer also works.
+
+On macOS, with [Homebrew](https://brew.sh):
 
 ```
 brew install yt-dlp ffmpeg deno
 ```
 
-**Linux.** The yt-dlp in many distributions is too old, so install it with
+The yt-dlp in many Linux distributions is too old, so install it with
 [pipx](https://pipx.pypa.io). On Debian 12 or Ubuntu 24.04, or newer:
 
 ```
@@ -54,37 +61,40 @@ pipx ensurepath
 curl -fsSL https://deno.land/install.sh | sh
 ```
 
-On macOS and Linux, **open a new terminal** afterwards, so that the new programs are found.
+**Open a new terminal** afterwards, so that the new programs are found.
 
-### 2. Get Bobbin
-
-Download the file for your system from the
-[releases page](https://github.com/Tinylathe/bobbin/releases) and unpack it.
+Then download the file for your system from the
+[releases page](https://github.com/Tinylathe/bobbin/releases/latest) and unpack it.
 
 | System | File name ends in |
 | --- | --- |
-| Windows | `windows_amd64.zip` |
 | Mac with Apple silicon | `darwin_arm64.tar.gz` |
 | Mac with Intel | `darwin_amd64.tar.gz` |
 | Linux, ordinary PC | `linux_amd64.tar.gz` |
 | Linux, ARM such as Raspberry Pi 64-bit | `linux_arm64.tar.gz` |
 
-`SHA256SUMS` on the same page lists the checksum of each file.
-
-The programs are not code-signed. Windows may say it protected your PC: choose **More
-info**, then **Run anyway**. macOS may refuse to open it: run
+Run `./bobbin` in the unpacked folder and open <http://127.0.0.1:8080>. Press Ctrl+C in the
+terminal to stop it. macOS may refuse to open it, because it is not signed: run
 `xattr -d com.apple.quarantine bobbin` in its folder first.
 
-### 3. Run it
+If something is missing, the page and the terminal both say what. `SHA256SUMS` on the
+releases page lists the checksum of each file.
 
-On Windows, double-click `bobbin.exe` in the unpacked folder. A black window opens, and
-then the page in your browser. The first start can take a minute. Keep the black window
-open while you use Bobbin, and close it to stop.
+## What Bobbin downloads on Windows
 
-On macOS and Linux, run `./bobbin` in the unpacked folder and open
-<http://127.0.0.1:8080>. Press Ctrl+C in the terminal to stop it.
+| Program | From | Checked against |
+| --- | --- | --- |
+| yt-dlp, the newest | [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) | the checksums published with it |
+| FFmpeg 9.1 | [GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg/releases), linked from ffmpeg.org | a checksum built into Bobbin |
+| Deno 2.9.10 | [denoland/deno](https://github.com/denoland/deno/releases) | a checksum built into Bobbin |
 
-If something is missing, the page and the terminal both say what.
+- They go into `%LOCALAPPDATA%\bobbin\tools`, about 370 MB. Nothing is installed in Windows
+  itself. To remove everything, delete `%LOCALAPPDATA%\bobbin` and `Bobbin.exe`.
+- A program you installed yourself, or gave a path for, is used and left alone. Only an
+  outdated yt-dlp is passed over for a newer one of Bobbin's own.
+- At each start, Bobbin asks GitHub whether there is a newer yt-dlp and fetches it.
+- `--setup=false` turns all of this off. Then install the programs yourself, with
+  `winget install yt-dlp.yt-dlp`.
 
 ## Docker
 
@@ -109,6 +119,7 @@ Every setting is a flag and an environment variable. `bobbin --help` lists them.
 | `--yt-dlp` | `BOBBIN_YTDLP` | `yt-dlp` | Path to yt-dlp |
 | `--ffmpeg` | `BOBBIN_FFMPEG` | `ffmpeg` | Path to FFmpeg; ffprobe must be in the same folder |
 | `--js-runtime` | `BOBBIN_JS_RUNTIME` | `auto` | `deno`, `node`, `bun` or `quickjs`, optionally with `:path`, or `none` |
+| `--setup` | `BOBBIN_SETUP` | on for Windows | Fetch missing programs and keep that yt-dlp up to date. Windows only |
 | `--dir` | `BOBBIN_DIR` | your cache folder | Where temporary files go. Two copies of Bobbin need a folder each |
 | `--max-jobs` | `BOBBIN_MAX_JOBS` | `2` | Downloads running at once |
 | `--max-queue` | `BOBBIN_MAX_QUEUE` | `5` | Downloads allowed to wait |
@@ -121,12 +132,12 @@ Every setting is a flag and an environment variable. `bobbin --help` lists them.
 
 ## Keep yt-dlp up to date
 
-YouTube changes often, and an old yt-dlp stops working. When downloads start failing,
-update it first, then restart Bobbin.
+YouTube changes often, and an old yt-dlp stops working. On Windows, closing Bobbin and
+starting it again is enough: it gets the newest yt-dlp each time it starts. Elsewhere, when
+downloads start failing, update yt-dlp first, then restart Bobbin.
 
 | Installed with | Update with |
 | --- | --- |
-| winget | `winget upgrade yt-dlp.yt-dlp` |
 | Homebrew | `brew upgrade yt-dlp deno` |
 | pipx | `pipx upgrade yt-dlp` |
 | Docker | Write `YTDLP_VERSION=<newest version>` in a file named `.env` next to `compose.yaml`, then `docker compose up --build -d` |
@@ -170,9 +181,11 @@ people you trust: there are no separate users.
 
 ## Privacy
 
-- **What it contacts.** Only YouTube, through yt-dlp, and YouTube's picture servers, to
-  fetch the preview image. Bobbin fetches that image itself, so your browser talks only to
-  Bobbin. There is no telemetry and no update check.
+- **What it contacts.** YouTube, through yt-dlp, and YouTube's picture servers, to fetch
+  the preview image. Bobbin fetches that image itself, so your browser talks only to
+  Bobbin. On Windows it also contacts GitHub at each start, to
+  [fetch its programs](#what-bobbin-downloads-on-windows) and look for a newer yt-dlp.
+  There is no telemetry.
 - **What it keeps.** Temporary files in one folder, deleted shortly after you save them,
   after 30 minutes if you do not, and when Bobbin starts or stops. Look-up results are held
   in memory only, and are gone when Bobbin stops.
@@ -187,13 +200,14 @@ people you trust: there are no separate users.
 
 | You see | Try |
 | --- | --- |
+| Bobbin could not download a program | Check your connection and press **Try again**. It goes on from where it stopped. If Windows does not run a program, look in your antivirus program |
 | Bobbin cannot find yt-dlp or FFmpeg | Open a new terminal after installing. Or give the full path with `--yt-dlp` and `--ffmpeg` |
-| yt-dlp could not read this video | Update yt-dlp and restart Bobbin |
+| yt-dlp could not read this video | On Windows, close Bobbin and start it again. Elsewhere, update yt-dlp and restart Bobbin |
 | Bobbin cannot find a JavaScript runtime | Install Deno, or Node 22 or newer, and restart Bobbin |
 | YouTube asked for proof that you are not a bot | Wait and try later, from a home connection. Servers in data centres are asked this often. Bobbin will not work around it |
 | YouTube is refusing requests | Too many in a short time. Wait an hour or so |
 | Bobbin does not answer to this host name | Start it with `--allow-host` and the name in your address bar |
-| Cannot listen on 127.0.0.1:8080 | Another program has the port. Use `--listen 127.0.0.1:8090` |
+| Cannot listen on 127.0.0.1:8080 | Another program has the port, or Bobbin is already running. Use `--listen 127.0.0.1:8090` |
 | Not enough free disk space | Free some space, or lower `--min-free` |
 
 **Details** under an error shows what yt-dlp reported.
@@ -212,7 +226,7 @@ people you trust: there are no separate users.
   download it was running may carry on by itself until it finishes.
 - **How far it is tested.** The tests run on Linux and Windows with videos made for the
   purpose. It has also been tried by hand on a real YouTube video, but not yet on a Mac.
-  Expect some rough edges in this first release, and please
+  Expect some rough edges, and please
   [open an issue](https://github.com/Tinylathe/bobbin/issues) when something breaks.
 
 ## Building from source
@@ -249,5 +263,5 @@ Bobbin is MIT licensed, copyright Tinylathe. See [LICENSE](LICENSE).
 - [STIX Two Text](https://github.com/stipub/stixfonts), SIL Open Font License 1.1
   ([licence](web/OFL.txt))
 
-Release downloads contain only Bobbin; you install the other programs yourself. The Docker
-image you build includes them, each under its own licence.
+Release downloads contain only Bobbin. On Windows, Bobbin downloads the other programs from
+their own projects, each with its own licence. The Docker image you build includes them.

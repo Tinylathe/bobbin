@@ -181,7 +181,7 @@ func startApp(t *testing.T, addr string, change func(*Config)) *testApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := newServer(cfg, findTools(t.Context(), cfg), ln.Addr(), quiet())
+	app := newServer(cfg, settled(cfg, findTools(t.Context(), cfg)), ln.Addr(), quiet())
 	mediaHost := strings.TrimPrefix(files.URL, "http://")
 	app.thumbAllowed = func(u *url.URL) bool { return u.Host == mediaHost }
 
@@ -755,6 +755,10 @@ func TestUIServer(t *testing.T) {
 	addr := os.Getenv("BOBBIN_UI_ADDR")
 	if addr == "" {
 		t.Skip("set BOBBIN_UI_ADDR to serve the app with test media")
+	}
+	if os.Getenv("BOBBIN_UI_SETUP") != "" {
+		serveSetup(t, addr)
+		return
 	}
 	a := startApp(t, addr, func(c *Config) {
 		c.JobTimeout, c.Keep, c.KeepAfterSave = time.Hour, 30*time.Minute, 2*time.Minute

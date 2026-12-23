@@ -16,6 +16,15 @@ import (
 	"unicode/utf8"
 )
 
+// fixed and settled stand in for a set-up that has finished.
+func fixed(tools Tools) func() Tools { return func() Tools { return tools } }
+
+func settled(cfg Config, tools Tools) *toolbox {
+	b := newToolbox(cfg, quiet())
+	b.settle(tools, nil)
+	return b
+}
+
 func quiet() *log.Logger { return log.New(io.Discard, "", 0) }
 
 func TestParseVideoURL(t *testing.T) {
@@ -80,7 +89,7 @@ func TestParseVideoURL(t *testing.T) {
 }
 
 func TestArgumentsKeepUserTextAfterDashes(t *testing.T) {
-	y := &ytdlp{tools: Tools{YTDLP: "/x/yt-dlp", FFmpeg: "/x/ffmpeg", JS: "node:/x/node"}, cacheDir: "/x/cache"}
+	y := &ytdlp{tools: fixed(Tools{YTDLP: "/x/yt-dlp", FFmpeg: "/x/ffmpeg", JS: "node:/x/node"}), cacheDir: "/x/cache"}
 	id := "-abcdefghij" // a real id can start with a dash
 	for name, args := range map[string][]string{
 		"lookup": y.lookupArgs(id),
@@ -186,10 +195,10 @@ func TestAgeChecksAreRespected(t *testing.T) {
 
 func TestMissingRuntimeIsNamed(t *testing.T) {
 	vague := []byte("ERROR: [youtube] x: Requested format is not available.")
-	if p := (&ytdlp{}).failure(vague); p.Code != "js_runtime" {
+	if p := (&ytdlp{tools: fixed(Tools{})}).failure(vague); p.Code != "js_runtime" {
 		t.Errorf("without a runtime: %s", p.Code)
 	}
-	if p := (&ytdlp{tools: Tools{JS: "deno:/x"}}).failure(vague); p.Code != "no_quality" {
+	if p := (&ytdlp{tools: fixed(Tools{JS: "deno:/x"})}).failure(vague); p.Code != "no_quality" {
 		t.Errorf("with a runtime: %s", p.Code)
 	}
 }
@@ -413,7 +422,7 @@ func TestHostAndOrigin(t *testing.T) {
 	dir := t.TempDir()
 	cfg := Config{Dir: dir, MaxJobs: 1, Keep: time.Minute, KeepAfterSave: time.Minute, JobTimeout: time.Minute,
 		Listen: "127.0.0.1:8080", AllowHosts: []string{"bobbin.example"}}
-	app := newServer(cfg, Tools{}, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, quiet())
+	app := newServer(cfg, settled(cfg, Tools{}), &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, quiet())
 	defer app.close()
 	h := app.handler()
 
@@ -489,6 +498,12 @@ func TestToolVersions(t *testing.T) {
 	}{{"2026.12.12", minYTDLP, false}, {"2025.11.12", minYTDLP, false}, {"2025.9.26", minYTDLP, true}, {"22.24.0", "22.0.0", false}, {"20.1.0", "22.0.0", true}, {"2.3", "2.3.0", false}} {
 		if older(c.v, c.min) != c.old {
 			t.Errorf("older(%s, %s) != %v", c.v, c.min, c.old)
+		}
+	}
+	// The two QuickJS projects number their versions differently, and yt-dlp takes any QuickJS-NG.
+	for help, want := range map[string]string{"QuickJS version 2025-09-13\nusage: qjs": "2025.09.13", "QuickJS version 2021-03-27": "", "QuickJS-ng version 0.18.0\nusage: qjs": "0.18.0", "usage": ""} {
+		if v, ok := quickjsVersion(help); ok != (want != "") || ok && v != want {
+			t.Errorf("quickjsVersion(%q) = %q, %v", help, v, ok)
 		}
 	}
 	tools := findTools(t.Context(), Config{YTDLP: "/nonexistent/yt-dlp", FFmpeg: "/nonexistent/ffmpeg", JSRuntime: "none"})

@@ -64,7 +64,7 @@ async function serve(port, env) {
 const link = (id) => `https://youtu.be/${id}`;
 const axe = process.env.AXE_PATH ? readFileSync(process.env.AXE_PATH, 'utf8') : '';
 
-async function open(base, width, scheme, extra = {}) {
+async function open(base, width, scheme, extra = {}, until = '') {
   const context = await browser.newContext({
     viewport: { width, height: width < 700 ? 780 : 800 },
     colorScheme: scheme,
@@ -82,7 +82,8 @@ async function open(base, width, scheme, extra = {}) {
     if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problems.push('left this computer: ' + r.url());
   });
   await page.goto(base);
-  await page.waitForFunction(() => !document.querySelector('#url').disabled || document.querySelector('#setup .notice'));
+  if (until) await page.waitForSelector(until);
+  else await page.waitForFunction(() => !document.querySelector('#url').disabled || document.querySelector('#setup .notice'));
   await page.evaluate(() => document.fonts.ready);
   return { context, page, problems };
 }
@@ -311,6 +312,27 @@ console.log('missing tools');
     await context.close();
   }
 }
+
+console.log('first start');
+await Promise.all([[320, 'light'], [390, 'dark'], [768, 'light'], [1280, 'dark']].map(async ([width, scheme], i) => {
+  const fresh = await serve(8781 + i, { BOBBIN_UI_SETUP: '1' });
+  const tag = `${width}-${scheme}`;
+  const { context, page, problems } = await open(fresh.base, width, scheme, {}, '#prepare:not([hidden])');
+  check(!(await page.isVisible('#find')), `${tag}: the link box shows before Bobbin is ready`);
+  await page.waitForFunction(() => parseInt(document.querySelector('#prepare-percent').textContent) >= 35);
+  await inspect(page, `s-setup-${tag}`);
+  await page.waitForSelector('#setup .notice');
+  check((await page.textContent('#setup h2')) === 'Bobbin could not download Deno.', `${tag}: set-up error: ` + (await page.textContent('#setup h2')));
+  await inspect(page, `s-setup-error-${tag}`);
+  await page.click('#setup button');
+  await page.waitForSelector('#prepare:not([hidden])');
+  await page.waitForFunction(() => !document.querySelector('#url').disabled && !document.querySelector('#find').hidden && document.querySelector('#prepare').hidden);
+  check(!(await page.isVisible('#setup')), `${tag}: the error stays after it worked`);
+  check((await page.evaluate(() => document.activeElement.id)) === 'url', `${tag}: focus is not on the link box`);
+  await inspect(page, `s-setup-done-${tag}`);
+  check(!problems.length, `${tag}: ${problems.join('; ')}`);
+  await context.close();
+}));
 
 await browser.close();
 for (const s of servers) s.kill('SIGINT');

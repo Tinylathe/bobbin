@@ -33,6 +33,20 @@ type Tools struct {
 	problems []*Problem
 }
 
+var (
+	quickjsRe   = regexp.MustCompile(`\d{4}-\d\d-\d\d`)
+	quickjsNGRe = regexp.MustCompile(`(?i)quickjs-ng version (\d+\.\d+\.\d+)`)
+)
+
+// quickjsVersion reads the help text of either QuickJS project and says whether yt-dlp can use it.
+func quickjsVersion(help string) (version string, ok bool) {
+	if m := quickjsNGRe.FindStringSubmatch(help); m != nil {
+		return m[1], true
+	}
+	version = strings.ReplaceAll(quickjsRe.FindString(help), "-", ".")
+	return version, version != "" && !older(version, "2023.12.9")
+}
+
 // Problems lists what is missing, in the words the page and the log both use.
 func (t Tools) Problems() []*Problem { return t.problems }
 
@@ -182,11 +196,11 @@ func findRuntime(ctx context.Context, want string, t *Tools) {
 		}
 		out, err := output(ctx, p, arg)
 		v := versionRe.FindString(out)
+		ok := err == nil && v != "" && !older(v, r.min)
 		if r.name == "quickjs" {
-			v = strings.ReplaceAll(regexp.MustCompile(`\d{4}-\d\d-\d\d`).FindString(out), "-", ".")
-			err = nil
+			v, ok = quickjsVersion(out)
 		}
-		if err != nil || v == "" || older(v, r.min) {
+		if !ok {
 			tooOld = r.name + " " + v + " is too old. Version " + r.min + " or newer is needed."
 			continue
 		}

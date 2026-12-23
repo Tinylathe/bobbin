@@ -37,29 +37,34 @@ jobs:
           for target in windows/amd64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os="${target%/*}" arch="${target#*/}"
             name="bobbin_${version}_${os}_${arch}"
-            exe=bobbin
-            if [ "$os" = windows ]; then exe=bobbin.exe; fi
+            export CGO_ENABLED=0 GOOS="$os" GOARCH="$arch"
+            if [ "$os" = windows ]; then
+              go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/Bobbin.exe .
+              continue
+            fi
             mkdir "$name"
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$name/$exe" .
+            go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$name/bobbin" .
             cp LICENSE README.md "$name/"
             cp web/OFL.txt "$name/FONT-LICENSE.txt"
-            if [ "$os" = windows ]; then zip -qr "dist/$name.zip" "$name"; else tar -czf "dist/$name.tar.gz" "$name"; fi
+            tar -czf "dist/$name.tar.gz" "$name"
           done
-          (cd dist && sha256sum bobbin_* > SHA256SUMS)
+          (cd dist && sha256sum * > SHA256SUMS)
       - name: Publish
         run: |
           cat > notes.md <<'END'
           Save a YouTube video you own, or have permission to download, as MP4 or MP3. Bobbin is a small web page that runs on your own computer.
 
-          Bobbin needs yt-dlp, FFmpeg and Deno. The [quick start](https://github.com/Tinylathe/bobbin#quick-start) shows how to install them: on Windows it is one command.
+          **On Windows**, download `Bobbin.exe` and double-click it. The first time, it fetches the three programs it works with, about 190 MB, and shows how far it is.
 
-          | System | File name ends in |
+          On macOS and Linux, install yt-dlp, FFmpeg and Deno first, as the [quick start](https://github.com/Tinylathe/bobbin#quick-start) shows.
+
+          | System | File |
           | --- | --- |
-          | Windows | `windows_amd64.zip` |
-          | Mac with Apple silicon | `darwin_arm64.tar.gz` |
-          | Mac with Intel | `darwin_amd64.tar.gz` |
-          | Linux, ordinary PC | `linux_amd64.tar.gz` |
-          | Linux, ARM | `linux_arm64.tar.gz` |
+          | Windows 10 or 11 | `Bobbin.exe` |
+          | Mac with Apple silicon | ends in `darwin_arm64.tar.gz` |
+          | Mac with Intel | ends in `darwin_amd64.tar.gz` |
+          | Linux, ordinary PC | ends in `linux_amd64.tar.gz` |
+          | Linux, ARM | ends in `linux_arm64.tar.gz` |
 
           Windows may say it does not know this app, because it is not signed. If you downloaded it from this page, choose *More info*, then *Run anyway*.
 

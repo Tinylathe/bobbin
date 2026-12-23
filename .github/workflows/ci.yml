@@ -42,12 +42,24 @@ jobs:
         with:
           go-version: "1.27.x"
           cache: false
-      - name: Install yt-dlp, FFmpeg and Deno as the README says
+      # On a computer that has none of the programs, Bobbin fetches them itself.
+      - name: First start
         shell: pwsh
         run: |
-          winget install yt-dlp.yt-dlp --accept-source-agreements --accept-package-agreements --disable-interactivity
-          $path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
-          "PATH=$env:PATH;$path" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          go build -o Bobbin.exe .
+          $path = $env:PATH
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $p = Start-Process ./Bobbin.exe -PassThru -RedirectStandardError log.txt
+          for ($i = 0; $i -lt 300; $i++) {
+            Start-Sleep 1
+            try { $s = Invoke-RestMethod http://127.0.0.1:8080/api/status } catch { continue }
+            if ($s.setup.state -in 'done', 'failed') { break }
+          }
+          Stop-Process $p
+          Get-Content log.txt
+          if (-not $s.ready -or $s.problems.Count) { $s | ConvertTo-Json -Depth 6; exit 1 }
+          $tools = Get-ChildItem "$env:LOCALAPPDATA\bobbin\tools" -Directory | Select-Object -ExpandProperty FullName
+          "PATH=$($tools -join ';');$path" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - run: go vet ./...
       - run: go test ./...
         env:

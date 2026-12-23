@@ -4,7 +4,7 @@ FROM golang:1.27.5-trixie AS build
 WORKDIR /src
 COPY go.mod *.go ./
 COPY web ./web
-ARG VERSION=1.0.0
+ARG VERSION=1.1.0
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /bobbin .
 
 # Deno is the JavaScript runtime yt-dlp uses to read YouTube.

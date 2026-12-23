@@ -79,31 +79,34 @@
 
   // The field of squares. Columns fill in turn, up then down, like thread winding.
 
-  const field = $('field');
-  const cells = [];
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const cell = document.createElement('i');
-      cell.style.setProperty('--c', c);
-      cell.order = c * ROWS + (c % 2 ? r : ROWS - 1 - r);
-      if ((c * 7 + r * 13) % 11 < 2) cell.className = 'deep';
-      cells.push(cell);
-      field.append(cell);
+  function squares(field) {
+    const cells = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('i');
+        cell.style.setProperty('--c', c);
+        cell.order = c * ROWS + (c % 2 ? r : ROWS - 1 - r);
+        if ((c * 7 + r * 13) % 11 < 2) cell.className = 'deep';
+        cells.push(cell);
+        field.append(cell);
+      }
     }
+    // mode is '', 'waiting' (nothing to measure yet) or 'stopped'.
+    return (percent, mode) => {
+      const lit = Math.round((percent / 100) * cells.length);
+      for (const cell of cells) {
+        cell.classList.toggle('on', cell.order < lit);
+        cell.classList.toggle('edge', !mode && percent < 100 && cell.order === lit - 1);
+      }
+      field.classList.toggle('waiting', mode === 'waiting');
+      field.classList.toggle('stopped', mode === 'stopped');
+      if (mode === 'waiting') field.removeAttribute('aria-valuenow');
+      else field.setAttribute('aria-valuenow', Math.floor(percent));
+    };
   }
 
-  // mode is '', 'waiting' (nothing to measure yet) or 'stopped'.
-  function paint(percent, mode) {
-    const lit = Math.round((percent / 100) * cells.length);
-    for (const cell of cells) {
-      cell.classList.toggle('on', cell.order < lit);
-      cell.classList.toggle('edge', !mode && percent < 100 && cell.order === lit - 1);
-    }
-    field.classList.toggle('waiting', mode === 'waiting');
-    field.classList.toggle('stopped', mode === 'stopped');
-    if (mode === 'waiting') field.removeAttribute('aria-valuenow');
-    else field.setAttribute('aria-valuenow', Math.floor(percent));
-  }
+  const paint = squares($('field'));
+  const paintSetup = squares($('prepare-field'));
 
   // Views.
 
@@ -568,24 +571,89 @@
     $('thumb').hidden = true;
   });
 
-  async function init() {
-    let status;
-    try {
-      status = await api('GET', '/api/status');
-    } catch (e) {
-      showProblem($('find-problem'), e.problem || offline, 'Reload', () => location.reload(), false);
+  // Getting ready. On Windows, the first start fetches the programs Bobbin works with.
+
+  const partStates = { waiting: 'Waiting', downloading: 'Downloading', unpacking: 'Unpacking', ready: 'Ready' };
+
+  function showSetup(s) {
+    const fetching = s.state === 'fetching';
+    $('prepare').hidden = !fetching;
+    $('find').hidden = fetching;
+    if (!fetching) return;
+    const whole = s.items.every((it) => it.state === 'ready');
+    const moving = s.got > 0;
+    paintSetup(s.percent, moving ? '' : 'waiting');
+    $('prepare-percent').textContent = moving ? s.percent + '%' : '';
+    $('prepare-stage').textContent = whole ? 'Trying them out' : moving ? Math.round(s.got / 1e6) + ' of ' + Math.round(s.total / 1e6) + ' MB' : 'Connecting to GitHub';
+    $('parts').replaceChildren(...s.items.map((it) => {
+      const li = document.createElement('li');
+      li.className = it.state === 'ready' ? 'done' : it.state === 'waiting' ? '' : 'now';
+      for (const [tag, text] of [['b', it.name], ['span', it.task], ['small', partStates[it.state]]]) {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        li.append(node);
+      }
+      return li;
+    }));
+    announce('Getting Bobbin ready, ' + Math.floor(s.percent / 25) * 25 + ' percent');
+  }
+
+  // Resolves once Bobbin has its programs, or cannot get them.
+  async function prepare() {
+    const slow = setTimeout(() => linkNote('Bobbin is starting. The first time can take a minute.'), 700);
+    let waited = false;
+    for (;;) {
+      const status = await api('GET', '/api/status');
+      const state = status.setup.state;
+      keepAfterSave = status.keepSave;
+      ready = status.ready;
+      showSetup(status.setup);
+      lock(false);
+      if (state === 'checking' || state === 'fetching') {
+        waited = waited || state === 'fetching';
+        await new Promise((done) => setTimeout(done, state === 'checking' ? 250 : 500));
+        continue;
+      }
+      clearTimeout(slow);
+      linkNote('');
+      const problems = status.setup.error ? [status.setup.error] : status.problems;
+      $('setup').replaceChildren(...problems.map(() => document.createElement('div')));
+      $('setup').hidden = !problems.length;
+      problems.forEach((p, i) => {
+        const again = p === status.setup.error;
+        showProblem($('setup').children[i], p, again ? 'Try again' : '', again ? retrySetup : null, waited);
+      });
+      if (waited && !problems.length) {
+        announce('Bobbin is ready. Paste a video link.');
+        $('url').focus();
+      }
       return;
     }
-    keepAfterSave = status.keepSave;
-    ready = status.ready;
-    for (const p of status.problems) {
-      const box = document.createElement('div');
-      $('setup').append(box);
-      showProblem(box, p, '', null, false);
-    }
-    $('setup').hidden = !status.problems.length;
-    lock(false);
+  }
 
+  async function retrySetup() {
+    $('setup').hidden = true;
+    try {
+      await api('POST', '/api/setup', {});
+      await prepare();
+    } catch (e) {
+      lost(e);
+    }
+  }
+
+  function lost(e) {
+    $('prepare').hidden = true;
+    $('find').hidden = false;
+    linkNote('');
+    showProblem($('find-problem'), e.problem || offline, 'Reload', () => location.reload(), false);
+  }
+
+  async function init() {
+    try {
+      await prepare();
+    } catch (e) {
+      return lost(e);
+    }
     const id = (location.hash.match(/^#job=([0-9a-f]{32})$/) || [])[1];
     if (!id) return;
     job = { id, state: '' };

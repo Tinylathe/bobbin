@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+- On Windows, Bobbin sets itself up: it downloads yt-dlp, FFmpeg and Deno from their own
+  projects the first time it starts, checks them, and gets the newest yt-dlp at each start.
+  No more commands to paste.
+- The Windows download is one file, `Bobbin.exe`.
+- The page opens at once and shows how far the set-up is.
+- Double-clicking Bobbin a second time opens the page of the one that is running, and a port
+  taken by another program no longer stops it.
+- QuickJS-NG is accepted as a JavaScript runtime.
+
 ## 1.0.0
 
 The first release.

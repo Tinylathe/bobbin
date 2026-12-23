@@ -206,9 +206,10 @@ func formatSelector(q int) string {
 
 // ytdlp knows how to call the program and remembers recent look-ups.
 type ytdlp struct {
-	tools    Tools
+	tools    func() Tools
 	cacheDir string
 	timeout  time.Duration
+	fresh    bool // Bobbin keeps yt-dlp up to date itself
 
 	mu    sync.Mutex
 	cache map[string]*cached
@@ -238,8 +239,8 @@ func (y *ytdlp) commonArgs() []string {
 		// player, which gets past some of them. Bobbin takes no for an answer.
 		"--extractor-args", "youtube:player_client=default,-web_embedded",
 	}
-	if y.tools.JS != "" {
-		a = append(a, "--no-js-runtimes", "--js-runtimes", y.tools.JS)
+	if js := y.tools().JS; js != "" {
+		a = append(a, "--no-js-runtimes", "--js-runtimes", js)
 	}
 	return a
 }
@@ -256,7 +257,7 @@ const (
 func (y *ytdlp) downloadArgs(id, kind, quality string, maxSize int64) []string {
 	a := append(y.commonArgs(),
 		"--newline", "--progress", "--no-mtime",
-		"--ffmpeg-location", y.tools.FFmpeg,
+		"--ffmpeg-location", y.tools().FFmpeg,
 		"--progress-template", "download:"+dlMark+"%(info.vcodec)s %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,speed,eta,fragment_index,fragment_count})j",
 		"--progress-template", "postprocess:"+ppMark+"%(progress.status)s %(progress.postprocessor)s",
 		"--embed-metadata",
@@ -285,7 +286,7 @@ const progressFile = "ffmpeg.progress"
 
 // command prepares a child that can be stopped along with everything it starts.
 func (y *ytdlp) command(ctx context.Context, dir string, args []string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, y.tools.YTDLP, args...)
+	cmd := exec.CommandContext(ctx, y.tools().YTDLP, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1", "PYTHONUNBUFFERED=1", "DENO_NO_UPDATE_CHECK=1")
 	cmd.WaitDelay = 5 * time.Second
@@ -324,10 +325,18 @@ func (y *ytdlp) scrub(s string) string {
 // failure explains a run that ended badly.
 func (y *ytdlp) failure(stderr []byte) *Problem {
 	p := classify(string(stderr))
-	if y.tools.JS == "" && (p.Code == "no_quality" || p.Code == "outdated") {
+	if y.tools().JS == "" && (p.Code == "no_quality" || p.Code == "outdated") {
 		p = problem("js_runtime") // the likeliest reason, and yt-dlp does not always say it
 	}
 	p.Details = y.scrub(string(stderr))
+	return y.advise(p)
+}
+
+// advise replaces "update yt-dlp" where Bobbin does that by itself.
+func (y *ytdlp) advise(p *Problem) *Problem {
+	if y.fresh && (p.Code == "outdated" || p.Code == "forbidden") {
+		p.Hint = "Close Bobbin and start it again: it gets the newest yt-dlp when it starts. If that does not help, YouTube has probably changed something. A fix usually takes a few days."
+	}
 	return p
 }
 
@@ -377,7 +386,7 @@ func (y *ytdlp) recent(ctx context.Context, id string) (Video, *Problem) {
 
 // lookup asks yt-dlp about one video.
 func (y *ytdlp) lookup(ctx context.Context, id string) (Video, *Problem) {
-	if y.tools.YTDLP == "" {
+	if y.tools().YTDLP == "" {
 		return Video{}, problem("no_ytdlp")
 	}
 	tctx, cancel := context.WithTimeout(ctx, y.timeout)
@@ -399,12 +408,12 @@ func (y *ytdlp) lookup(ctx context.Context, id string) (Video, *Problem) {
 	if stdout.over || json.Unmarshal(stdout.Bytes(), &in) != nil {
 		p := problem("outdated")
 		p.Details = y.scrub(string(stderr.b))
-		return Video{}, p
+		return Video{}, y.advise(p)
 	}
 	v, thumb, p := describe(id, in)
 	if p != nil {
 		p.Details = y.scrub(string(stderr.b))
-		return Video{}, p
+		return Video{}, y.advise(p)
 	}
 	y.put(&cached{video: v, thumbURL: thumb, at: time.Now()})
 	return v, nil

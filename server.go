@@ -27,7 +27,7 @@ var webFiles embed.FS
 
 type server struct {
 	cfg   Config
-	tools Tools
+	box   *toolbox
 	y     *ytdlp
 	jobs  *manager
 	hosts hostPolicy
@@ -41,10 +41,10 @@ type server struct {
 	thumbAllowed func(*url.URL) bool
 }
 
-func newServer(cfg Config, tools Tools, addr net.Addr, logger *log.Logger) *server {
-	y := &ytdlp{tools: tools, cacheDir: filepath.Join(cfg.Dir, "yt-dlp-cache"), timeout: cfg.LookupTimeout}
+func newServer(cfg Config, box *toolbox, addr net.Addr, logger *log.Logger) *server {
+	y := &ytdlp{tools: box.Tools, cacheDir: filepath.Join(cfg.Dir, "yt-dlp-cache"), timeout: cfg.LookupTimeout, fresh: cfg.Setup && cfg.YTDLP == "yt-dlp"}
 	return &server{
-		cfg: cfg, tools: tools, y: y,
+		cfg: cfg, box: box, y: y,
 		jobs:         newManager(cfg, y, logger),
 		hosts:        newHostPolicy(addr, cfg.Listen, cfg.AllowHosts),
 		lookups:      make(chan struct{}, 3),
@@ -133,9 +133,10 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	s.static(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, http.StatusOK, map[string]any{"ok": true, "ready": s.tools.Ready()})
+		reply(w, http.StatusOK, map[string]any{"ok": true, "app": "bobbin", "ready": s.box.Tools().Ready()})
 	})
 	mux.HandleFunc("GET /api/status", s.status)
+	mux.HandleFunc("POST /api/setup", s.setup)
 	mux.HandleFunc("POST /api/lookup", s.lookup)
 	mux.HandleFunc("POST /api/jobs", s.create)
 	mux.HandleFunc("GET /api/jobs/{id}", s.show)
@@ -190,7 +191,7 @@ func statusFor(p *Problem) int {
 		return http.StatusNotFound
 	case "busy":
 		return http.StatusTooManyRequests
-	case "no_ytdlp", "no_ffmpeg":
+	case "no_ytdlp", "no_ffmpeg", "setting_up":
 		return http.StatusServiceUnavailable
 	case "network", "tls", "timeout":
 		return http.StatusBadGateway
@@ -209,18 +210,26 @@ func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 func (s *server) status(w http.ResponseWriter, r *http.Request) {
-	problems := s.tools.Problems()
+	tools, setup := s.box.Tools(), s.box.view()
+	problems := tools.Problems()
 	if problems == nil {
 		problems = []*Problem{}
 	}
 	reply(w, http.StatusOK, map[string]any{
 		"version":  version,
-		"ready":    s.tools.Ready(),
+		"ready":    tools.Ready(),
+		"setup":    setup,
 		"problems": problems,
-		"tools":    map[string]string{"ytdlp": s.tools.YTDLPVersion, "ffmpeg": s.tools.FFmpegVersion, "js": s.tools.JSVersion},
+		"tools":    map[string]string{"ytdlp": tools.YTDLPVersion, "ffmpeg": tools.FFmpegVersion, "js": tools.JSVersion},
 		"keep":     int(s.cfg.Keep.Seconds()),
 		"keepSave": int(s.cfg.KeepAfterSave.Seconds()),
 	})
+}
+
+// setup tries again after Bobbin could not fetch its programs.
+func (s *server) setup(w http.ResponseWriter, r *http.Request) {
+	s.box.retry()
+	s.status(w, r)
 }
 
 func (s *server) lookup(w http.ResponseWriter, r *http.Request) {
@@ -232,6 +241,10 @@ func (s *server) lookup(w http.ResponseWriter, r *http.Request) {
 	}
 	id, p := parseVideoURL(req.URL)
 	if p != nil {
+		fail(w, statusFor(p), p)
+		return
+	}
+	if p := s.box.unready(); p != nil {
 		fail(w, statusFor(p), p)
 		return
 	}
@@ -272,10 +285,8 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 	case p != nil:
 	case !validChoice(req.Format, req.Quality):
 		p = problem("bad_request")
-	case s.tools.YTDLP == "":
-		p = problem("no_ytdlp")
-	case s.tools.FFmpeg == "":
-		p = problem("no_ffmpeg")
+	default:
+		p = s.box.unready()
 	}
 	if p != nil {
 		fail(w, statusFor(p), p)
